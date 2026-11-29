@@ -13,7 +13,7 @@ test("shows a responsive global market dashboard", async ({ page }, testInfo) =>
 test("places and persists a validated paper order", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Place order" }).click();
-  await page.getByLabel("Stock").selectOption("AAPL");
+  await page.getByLabel("Asset").selectOption("AAPL");
   await page.getByLabel("Shares").fill("2");
   await expect(page.getByText("Estimated total").locator("..").getByText("$464.28")).toBeVisible();
   await page.getByRole("button", { name: "Review & place order" }).click();
@@ -29,6 +29,43 @@ test("rejects an unsafe oversell", async ({ page }) => {
   await page.getByLabel("Side").selectOption("sell");
   await page.getByRole("button", { name: "Review & place order" }).click();
   await expect(page.getByRole("alert")).toHaveText("You cannot sell more shares than you own.");
+});
+
+test("trades fractional crypto and persists the position", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Search markets").fill("crypto");
+  await expect(page.getByRole("button", { name: /Bitcoin/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /DOGE/ })).toContainText("$0.3842");
+  await expect(page.getByRole("button", { name: /AAPL/ })).toBeHidden();
+
+  await page.getByRole("button", { name: /BTC/ }).click();
+  await expect(page.getByLabel("Asset")).toHaveValue("BTC");
+  const quantity = page.getByLabel("Quantity");
+  await quantity.fill("0.000000001");
+  expect(await quantity.evaluate((input) => input.validity.valid)).toBe(false);
+  await quantity.fill("0.05");
+  expect(await quantity.evaluate((input) => input.validity.valid)).toBe(true);
+  await expect(page.getByText("Estimated total").locator("..").getByText("$4,862.52")).toBeVisible();
+  await page.getByRole("button", { name: "Review & place order" }).click();
+  await expect(page.locator("#toast")).toHaveText("Bought 0.05 BTC");
+  await expect(page.getByRole("cell", { name: "0.05", exact: true })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText("Bitcoin", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Place order" }).click();
+  await page.getByLabel("Asset").selectOption("BTC");
+  await page.getByLabel("Side").selectOption("sell");
+  await page.getByLabel("Quantity").fill("0.06");
+  await page.getByRole("button", { name: "Review & place order" }).click();
+  await expect(page.getByRole("alert")).toHaveText("You cannot sell more BTC than you own.");
+  await page.getByLabel("Quantity").fill("0.05");
+  await page.getByRole("button", { name: "Review & place order" }).click();
+  await expect(page.locator("#toast")).toHaveText("Sold 0.05 BTC");
+  await expect(page.getByText("No positions yet.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Place order" }).click();
+  await page.getByLabel("Asset").selectOption("AAPL");
+  await expect(page.getByLabel("Shares")).toHaveAttribute("step", "1");
 });
 
 test("filters market movers", async ({ page }) => {
@@ -55,7 +92,7 @@ test("searches every listed market, index, and identifier", async ({ page }) => 
   await search.fill("apple nasdaq");
   await expect(page.getByRole("button", { name: /AAPL/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /MSFT/ })).toBeHidden();
-  await expect(page.getByLabel("Stock")).toHaveValue("AAPL");
+  await expect(page.getByLabel("Asset")).toHaveValue("AAPL");
 
   await search.fill("nikkei");
   await expect(page.getByText("Nikkei 225")).toBeVisible();
@@ -81,7 +118,7 @@ test("keeps trading available when the search matches nothing", async ({ page })
   await page.goto("/");
   await page.getByLabel("Search markets").fill("zzzz");
   await page.getByRole("button", { name: "Place order" }).click();
-  await page.getByLabel("Stock").selectOption("HSBA");
+  await page.getByLabel("Asset").selectOption("HSBA");
   await page.getByRole("button", { name: "Review & place order" }).click();
   await expect(page.locator("#toast")).toHaveText("Bought 1 HSBA");
 });

@@ -8,6 +8,12 @@ A **stock** represents ownership in a company. A **share** is one unit of that o
 
 **Example:** You buy 10 shares at $20 each, investing $200. If the price rises to $24 and you sell, your gain is $40 before fees and taxes. If it falls to $16, your position is worth $160, a $40 loss.
 
+## Cryptocurrencies
+
+A **cryptocurrency**, such as Bitcoin or Ether, is a digital asset recorded on a public blockchain. Unlike a share, it is not ownership in a company, so it does not entitle you to dividends or a share of company profits. Crypto trades around the clock, can be bought in small fractions — one bitcoin divides into 100 million units called satoshis — and its price often swings far more than large-company stocks. Crypto platforms may not offer the investor protections that apply to bank or brokerage accounts.
+
+**Example:** You buy 0.05 bitcoin at $97,250.40, investing $4,862.52. If the price rises 10% to $106,975.44, your position is worth $5,348.77, a $486.25 gain before fees. If it falls 10%, it is worth $4,376.27, a $486.25 loss.
+
 ## Going long
 
 Going **long** means buying an asset because you expect its price to rise. Your maximum loss on fully paid shares is generally the amount invested.

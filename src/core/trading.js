@@ -2,13 +2,36 @@ import { mergeQuotes } from "./quotes.js";
 
 export const STARTING_CASH = 100_000;
 
+export const ASSET_CLASSES = Object.freeze({
+  stock: Object.freeze({
+    quantityLabel: "Shares",
+    decimals: 0,
+    minQuantity: 1,
+    maxQuantity: 10_000,
+    quantityError: "Shares must be a whole number between 1 and 10,000."
+  }),
+  crypto: Object.freeze({
+    quantityLabel: "Quantity",
+    decimals: 8,
+    minQuantity: 0.00000001,
+    maxQuantity: 1_000_000,
+    quantityError: "Quantity must be between 0.00000001 and 1,000,000 with up to 8 decimal places."
+  })
+});
+
 export const instruments = Object.freeze([
-  { symbol: "AAPL", ticker: "AAPL", isin: "US0378331005", cusip: "037833100", sedol: "2046251", name: "Apple", exchange: "NASDAQ", country: "US", price: 232.14, previousClose: 228.76 },
-  { symbol: "MSFT", ticker: "MSFT", isin: "US5949181045", cusip: "594918104", sedol: "2588173", name: "Microsoft", exchange: "NASDAQ", country: "US", price: 418.79, previousClose: 420.43 },
-  { symbol: "TSLA", ticker: "TSLA", isin: "US88160R1014", cusip: "88160R101", sedol: "B616C79", name: "Tesla", exchange: "NASDAQ", country: "US", price: 351.62, previousClose: 342.11 },
-  { symbol: "7203", ticker: "7203", isin: "JP3633400001", cusip: "892331307", sedol: "6900643", name: "Toyota Motor", exchange: "TSE", country: "JP", price: 18.42, previousClose: 18.19 },
-  { symbol: "SAP", ticker: "SAP", isin: "DE0007164600", cusip: "803054204", sedol: "4846288", name: "SAP", exchange: "XETRA", country: "DE", price: 271.24, previousClose: 267.8 },
-  { symbol: "HSBA", ticker: "HSBA", isin: "GB0005405286", cusip: "404280406", sedol: "0540528", name: "HSBC", exchange: "LSE", country: "GB", price: 13.76, previousClose: 13.59 }
+  { symbol: "AAPL", ticker: "AAPL", isin: "US0378331005", cusip: "037833100", sedol: "2046251", name: "Apple", exchange: "NASDAQ", country: "US", assetClass: "stock", price: 232.14, previousClose: 228.76 },
+  { symbol: "MSFT", ticker: "MSFT", isin: "US5949181045", cusip: "594918104", sedol: "2588173", name: "Microsoft", exchange: "NASDAQ", country: "US", assetClass: "stock", price: 418.79, previousClose: 420.43 },
+  { symbol: "TSLA", ticker: "TSLA", isin: "US88160R1014", cusip: "88160R101", sedol: "B616C79", name: "Tesla", exchange: "NASDAQ", country: "US", assetClass: "stock", price: 351.62, previousClose: 342.11 },
+  { symbol: "7203", ticker: "7203", isin: "JP3633400001", cusip: "892331307", sedol: "6900643", name: "Toyota Motor", exchange: "TSE", country: "JP", assetClass: "stock", price: 18.42, previousClose: 18.19 },
+  { symbol: "SAP", ticker: "SAP", isin: "DE0007164600", cusip: "803054204", sedol: "4846288", name: "SAP", exchange: "XETRA", country: "DE", assetClass: "stock", price: 271.24, previousClose: 267.8 },
+  { symbol: "HSBA", ticker: "HSBA", isin: "GB0005405286", cusip: "404280406", sedol: "0540528", name: "HSBC", exchange: "LSE", country: "GB", assetClass: "stock", price: 13.76, previousClose: 13.59 },
+  { symbol: "BTC", ticker: "BTC", name: "Bitcoin", exchange: "CRYPTO", assetClass: "crypto", price: 97_250.4, previousClose: 95_812.75 },
+  { symbol: "ETH", ticker: "ETH", name: "Ethereum", exchange: "CRYPTO", assetClass: "crypto", price: 3_612.85, previousClose: 3_540.1 },
+  { symbol: "SOL", ticker: "SOL", name: "Solana", exchange: "CRYPTO", assetClass: "crypto", price: 238.42, previousClose: 244.97 },
+  { symbol: "XRP", ticker: "XRP", name: "XRP", exchange: "CRYPTO", assetClass: "crypto", price: 2.3148, previousClose: 2.2861 },
+  { symbol: "ADA", ticker: "ADA", name: "Cardano", exchange: "CRYPTO", assetClass: "crypto", price: 0.9874, previousClose: 1.0125 },
+  { symbol: "DOGE", ticker: "DOGE", name: "Dogecoin", exchange: "CRYPTO", assetClass: "crypto", price: 0.3842, previousClose: 0.3716 }
 ]);
 
 export const indices = Object.freeze([
@@ -73,15 +96,35 @@ export function getInstrument(symbol) {
   return liveInstruments.find((instrument) => instrument.symbol === symbol);
 }
 
+export function quantityRules(symbol) {
+  const instrument = getInstrument(symbol);
+  return instrument ? ASSET_CLASSES[instrument.assetClass] : undefined;
+}
+
+// Rounding to the asset's precision keeps fractional positions free of floating-point dust (0.1 + 0.2 - 0.3 === 0).
+function roundQuantity(quantity, decimals) {
+  return Number(quantity.toFixed(decimals));
+}
+
+function isQuantity(quantity, decimals) {
+  return Number.isFinite(quantity) &&
+    quantity > 0 &&
+    quantity <= Number.MAX_SAFE_INTEGER &&
+    roundQuantity(quantity, decimals) === quantity;
+}
+
 export function validateOrder(portfolio, order) {
   const instrument = getInstrument(order.symbol);
+  if (!instrument) return "Select a supported asset.";
+  const rules = ASSET_CLASSES[instrument.assetClass];
   const quantity = Number(order.quantity);
-  if (!instrument) return "Select a supported stock.";
-  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10_000) return "Shares must be a whole number between 1 and 10,000.";
+  if (!isQuantity(quantity, rules.decimals) || quantity < rules.minQuantity || quantity > rules.maxQuantity) return rules.quantityError;
   if (order.side !== "buy" && order.side !== "sell") return "Choose buy or sell.";
-  const currentShares = portfolio.positions[order.symbol]?.quantity ?? 0;
+  const currentQuantity = portfolio.positions[order.symbol]?.quantity ?? 0;
   if (order.side === "buy" && instrument.price * quantity > portfolio.cash) return "This order exceeds your available cash.";
-  if (order.side === "sell" && quantity > currentShares) return "You cannot sell more shares than you own.";
+  if (order.side === "sell" && quantity > currentQuantity) {
+    return `You cannot sell more ${instrument.assetClass === "stock" ? "shares" : instrument.symbol} than you own.`;
+  }
   return "";
 }
 
@@ -93,7 +136,7 @@ export function executeOrder(portfolio, order) {
   const instrument = getInstrument(order.symbol);
   const existing = portfolio.positions[order.symbol] ?? { quantity: 0, averagePrice: 0 };
   const direction = order.side === "buy" ? 1 : -1;
-  const nextQuantity = existing.quantity + direction * quantity;
+  const nextQuantity = roundQuantity(existing.quantity + direction * quantity, ASSET_CLASSES[instrument.assetClass].decimals);
   const nextPositions = { ...portfolio.positions };
 
   if (nextQuantity === 0) {
@@ -138,11 +181,11 @@ export function summarizePortfolio(portfolio) {
 export function isPortfolio(value) {
   if (!value || typeof value !== "object" || !Number.isFinite(value.cash) || value.cash < 0) return false;
   if (!value.positions || typeof value.positions !== "object" || Array.isArray(value.positions)) return false;
-  return Object.entries(value.positions).every(([symbol, position]) =>
-    Boolean(getInstrument(symbol)) &&
-    Number.isSafeInteger(position?.quantity) &&
-    position.quantity > 0 &&
-    Number.isFinite(position.averagePrice) &&
-    position.averagePrice > 0
-  );
+  return Object.entries(value.positions).every(([symbol, position]) => {
+    const rules = quantityRules(symbol);
+    return Boolean(rules) &&
+      isQuantity(position?.quantity, rules.decimals) &&
+      Number.isFinite(position.averagePrice) &&
+      position.averagePrice > 0;
+  });
 }

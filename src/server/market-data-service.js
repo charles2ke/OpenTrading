@@ -13,6 +13,8 @@ export const PROVIDERS = Object.freeze({
   finnhub: Object.freeze({
     baseUrl: "https://finnhub.io/api/v1/",
     path: "quote",
+    // Finnhub prices crypto per exchange pair; Binance USDT pairs serve as the US dollar proxy.
+    symbol: (symbol, assetClass) => assetClass === "crypto" ? `BINANCE:${symbol}USDT` : symbol,
     query: (apiKey, symbol) => ({ symbol, token: apiKey }),
     parse: (payload) => ({
       price: payload?.c,
@@ -24,6 +26,7 @@ export const PROVIDERS = Object.freeze({
   twelvedata: Object.freeze({
     baseUrl: "https://api.twelvedata.com/",
     path: "quote",
+    symbol: (symbol, assetClass) => assetClass === "crypto" ? `${symbol}/USD` : symbol,
     query: (apiKey, symbol) => ({ symbol, apikey: apiKey }),
     parse: (payload) => ({
       price: payload?.close,
@@ -61,12 +64,12 @@ export class MarketDataService {
     return Boolean(this.settings);
   }
 
-  async fetchQuote(symbol) {
+  async fetchQuote(symbol, assetClass = "stock") {
     if (!this.isConfigured()) throw new Error("Market data is not configured.");
     if (!SYMBOL_PATTERN.test(symbol)) throw new TypeError("Invalid symbol.");
     const provider = PROVIDERS[this.settings.provider];
     const url = endpoint(this.settings.baseUrl, provider.path);
-    for (const [key, value] of Object.entries(provider.query(this.settings.apiKey, symbol))) {
+    for (const [key, value] of Object.entries(provider.query(this.settings.apiKey, provider.symbol(symbol, assetClass)))) {
       url.searchParams.set(key, value);
     }
     const response = await this.request(url.href, {
@@ -80,7 +83,7 @@ export class MarketDataService {
     return quote;
   }
 
-  async quotes(symbols) {
+  async quotes(symbols, assetClassOf = () => "stock") {
     if (!this.isConfigured()) throw new Error("Market data is not configured.");
     const unique = [...new Set(symbols)].slice(0, MAX_QUOTE_SYMBOLS);
     const fresh = [];
@@ -90,7 +93,7 @@ export class MarketDataService {
       if (cached && cached.expiresAt > this.now()) fresh.push(cached.quote);
       else pending.push(symbol);
     }
-    const results = await Promise.allSettled(pending.map((symbol) => this.fetchQuote(symbol)));
+    const results = await Promise.allSettled(pending.map((symbol) => this.fetchQuote(symbol, assetClassOf(symbol))));
     for (const result of results) {
       if (result.status !== "fulfilled") continue;
       this.cache.set(result.value.symbol, { quote: result.value, expiresAt: this.now() + CACHE_TTL_MS });

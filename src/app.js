@@ -1,10 +1,12 @@
-import { applyQuotes, executeOrder, getInstrument, marketInstruments, searchIndices, searchInstruments, summarizePortfolio } from "./core/trading.js";
+import { applyQuotes, executeOrder, getInstrument, marketInstruments, quantityRules, searchIndices, searchInstruments, summarizePortfolio } from "./core/trading.js";
 import { watchedSymbols } from "./core/news.js";
 import { initNavigation } from "./navigation.js";
 import { loadPortfolio, loadRemotePortfolio, savePortfolio, saveRemotePortfolio } from "./core/storage.js";
 
 const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const preciseCurrency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 });
 const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const quantityFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 });
 const relativeTime = new Intl.RelativeTimeFormat("en-US", { numeric: "auto" });
 let portfolio = loadPortfolio(localStorage);
 let installPrompt;
@@ -16,6 +18,15 @@ const byId = (id) => document.getElementById(id);
 const dialog = byId("trade-dialog");
 const form = byId("trade-form");
 const symbolSelect = byId("symbol");
+const quantityInput = byId("quantity");
+
+function formatPrice(price) {
+  return price < 1 ? preciseCurrency.format(price) : currency.format(price);
+}
+
+function tickerBadge(instrument) {
+  return `<span class="ticker${instrument.assetClass === "crypto" ? " crypto" : ""}">${instrument.symbol.slice(0, 2)}</span>`;
+}
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -90,7 +101,7 @@ async function loadNews() {
   const requestId = ++newsRequestId;
   if (symbols.length === 0) {
     byId("news-status").textContent = "Updated just now";
-    renderNews([], "No news yet. Buy a stock to follow its headlines and posts.");
+    renderNews([], "No news yet. Buy a stock or crypto to follow its headlines and posts.");
     return;
   }
   try {
@@ -105,7 +116,7 @@ async function loadNews() {
     }
     const { articles } = await response.json();
     byId("news-status").textContent = "Updated just now";
-    renderNews(Array.isArray(articles) ? articles : [], "No recent news for your watched stocks.");
+    renderNews(Array.isArray(articles) ? articles : [], "No recent news for your watched assets.");
   } catch {
     if (requestId !== newsRequestId) return;
     byId("news-status").textContent = "News feed unavailable";
@@ -128,7 +139,7 @@ async function loadQuotes() {
       : "Live prices";
     renderMarkets();
     render();
-    updateOrderTotal();
+    updateOrderForm();
   } catch {
     // Keep the cached, illustrative prices when live market data is unavailable.
   }
@@ -145,9 +156,9 @@ function render() {
 
   const rows = summary.positions.map((position) => `
     <tr>
-      <td><div class="company"><span class="ticker">${position.symbol.slice(0, 2)}</span><div><strong>${position.name}</strong><small>${position.symbol}</small></div></div></td>
+      <td><div class="company">${tickerBadge(position)}<div><strong>${position.name}</strong><small>${position.symbol}</small></div></div></td>
       <td><span class="exchange">${position.exchange}</span></td>
-      <td>${number.format(position.quantity)}</td>
+      <td>${quantityFormat.format(position.quantity)}</td>
       <td>${currency.format(position.value)}</td>
       <td class="${position.returnValue >= 0 ? "positive" : "negative"}">${position.returnValue >= 0 ? "+" : ""}${currency.format(position.returnValue)}</td>
     </tr>`).join("");
@@ -169,31 +180,42 @@ function renderMarkets() {
   byId("watchlist").innerHTML = matchedInstruments.map((stock) => {
     const change = ((stock.price - stock.previousClose) / stock.previousClose) * 100;
     return `<button class="stock-row" type="button" data-symbol="${stock.symbol}">
-      <span class="ticker">${stock.symbol.slice(0, 2)}</span>
+      ${tickerBadge(stock)}
       <span><strong>${stock.symbol}</strong><small>${stock.name} · ${stock.exchange}</small></span>
-      <span><strong>${currency.format(stock.price)}</strong><small class="${change >= 0 ? "positive" : "negative"}">${change >= 0 ? "+" : ""}${change.toFixed(2)}%</small></span>
+      <span><strong>${formatPrice(stock.price)}</strong><small class="${change >= 0 ? "positive" : "negative"}">${change >= 0 ? "+" : ""}${change.toFixed(2)}%</small></span>
     </button>`;
   }).join("");
   byId("empty-watchlist").hidden = matchedInstruments.length > 0;
 
   const tradable = matchedInstruments.length > 0 ? matchedInstruments : marketInstruments();
   const selected = symbolSelect.value;
-  symbolSelect.innerHTML = tradable.map((stock) =>
-    `<option value="${stock.symbol}">${stock.symbol} · ${stock.name} (${stock.exchange})</option>`
-  ).join("");
+  symbolSelect.innerHTML = [["stock", "Stocks"], ["crypto", "Crypto"]].map(([assetClass, label]) => {
+    const options = tradable.filter((instrument) => instrument.assetClass === assetClass).map((instrument) =>
+      `<option value="${instrument.symbol}">${instrument.symbol} · ${instrument.name} (${instrument.exchange})</option>`
+    ).join("");
+    return options ? `<optgroup label="${label}">${options}</optgroup>` : "";
+  }).join("");
   if (tradable.some((stock) => stock.symbol === selected)) symbolSelect.value = selected;
 }
 
-function updateOrderTotal() {
+function updateQuantityField(rules) {
+  byId("quantity-label").textContent = rules.quantityLabel;
+  quantityInput.min = rules.minQuantity.toFixed(rules.decimals);
+  quantityInput.max = String(rules.maxQuantity);
+  quantityInput.step = (10 ** -rules.decimals).toFixed(rules.decimals);
+}
+
+function updateOrderForm() {
   const stock = getInstrument(symbolSelect.value);
-  const quantity = Number(byId("quantity").value);
+  if (stock) updateQuantityField(quantityRules(stock.symbol));
+  const quantity = Number(quantityInput.value);
   byId("order-total").textContent = currency.format(stock ? stock.price * (Number.isFinite(quantity) ? quantity : 0) : 0);
 }
 
 function openTrade(symbol) {
   if (symbol) symbolSelect.value = symbol;
   byId("trade-error").textContent = "";
-  updateOrderTotal();
+  updateOrderForm();
   if (!dialog.open) dialog.showModal();
 }
 
@@ -207,7 +229,7 @@ byId("watchlist").addEventListener("click", (event) => {
   const row = event.target.closest("[data-symbol]");
   if (row) openTrade(row.dataset.symbol);
 });
-form.addEventListener("input", updateOrderTotal);
+form.addEventListener("input", updateOrderForm);
 form.addEventListener("submit", (event) => {
   if (event.submitter?.value === "cancel") return;
   event.preventDefault();
@@ -224,13 +246,13 @@ form.addEventListener("submit", (event) => {
   render();
   loadNews();
   dialog.close();
-  showToast(`${order.side === "buy" ? "Bought" : "Sold"} ${order.quantity} ${order.symbol}`);
+  showToast(`${order.side === "buy" ? "Bought" : "Sold"} ${quantityFormat.format(order.quantity)} ${order.symbol}`);
 });
 
 byId("search").addEventListener("input", (event) => {
   searchQuery = event.target.value;
   renderMarkets();
-  updateOrderTotal();
+  updateOrderForm();
 });
 
 initNavigation();

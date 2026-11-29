@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: 2026-08-26_
+_Last updated: 2026-11-29_
 
 OpenTrading is a paper-trading simulator. It does not execute real trades, does not provide investment advice, and market data is illustrative only. This policy explains what data the application processes, where it is stored, how long it is kept, and who it may be shared with.
 
@@ -12,7 +12,7 @@ OpenTrading is a paper-trading simulator. It does not execute real trades, does 
 - A random session identifier is issued and stored in an `__Host-opentrading` cookie (`HttpOnly`, `Secure`, `SameSite=Lax`), valid for 8 hours.
 
 ### Portfolio data
-- By default, your simulated cash balance and stock positions are stored **only on your device** in `localStorage` (`src/core/storage.js`).
+- By default, your simulated cash balance and stock and crypto positions are stored **only on your device** in `localStorage` (`src/core/storage.js`).
 - If server-side persistence is configured (`MONGODB_URI`), your portfolio may also sync to MongoDB, keyed to your pseudonymous identifier, so it can follow you across devices when signed in.
 
 ### Banking data

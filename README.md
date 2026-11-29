@@ -1,12 +1,12 @@
 # OpenTrading
 
-A fast, secure, installable paper-trading experience for global stock exchanges.
+A fast, secure, installable paper-trading experience for global stock exchanges and cryptocurrencies.
 
 **Live site:** <https://charles2ke.github.io/OpenTrading/>
 
-> **Simulation only:** OpenTrading does not execute real trades or provide investment advice. Market data is illustrative until a market-data provider is configured, and orders are never sent to a broker.
+> **Simulation only:** OpenTrading does not execute real trades or provide investment advice. Market data is illustrative until a market-data provider is configured, and orders are never sent to a broker or crypto exchange.
 
-New to investing? Read the [beginner's investor concepts guide](docs/investor-concepts.md) for plain-language explanations and examples of stocks, short selling, calls, puts, and more. The same guide is available on the website on its own **Learn** page.
+New to investing? Read the [beginner's investor concepts guide](docs/investor-concepts.md) for plain-language explanations and examples of stocks, cryptocurrencies, short selling, calls, puts, and more. The same guide is available on the website on its own **Learn** page.
 
 See the [architecture documentation](docs/architecture.md) for the client, server, data, authentication, and deployment design.
 
@@ -38,6 +38,7 @@ The Progressive Web App uses one reviewed codebase across all platforms, works o
 - Global market overview across US, UK, German, and Japanese exchanges
 - Search every listed market and index by name, ticker, exchange, country, or ISIN/CUSIP/SEDOL identifier
 - Validated buy and sell paper orders
+- Paper trade Bitcoin, Ethereum, Solana, XRP, Cardano, and Dogecoin alongside stocks, in fractional amounts down to 0.00000001
 - Portfolio valuation, daily movement, cash, and returns
 - Responsive, accessible UI with offline caching
 - Connect any bank through Open Banking consent and review masked account details on a dedicated Banking page
@@ -84,7 +85,7 @@ Every image below is captured automatically by `npx playwright test screenshots`
 
 | Order ticket | Confirmation |
 | --- | --- |
-| ![Order dialog with stock, side, share count, and estimated total](e2e/screenshots/place-order-desktop.png) | ![Dashboard after a filled order showing the confirmation toast and the new position](e2e/screenshots/order-confirmation-desktop.png) |
+| ![Order dialog with asset, side, share count, and estimated total](e2e/screenshots/place-order-desktop.png) | ![Dashboard after a filled order showing the confirmation toast and the new position](e2e/screenshots/order-confirmation-desktop.png) |
 
 ### Order validation
 
@@ -93,6 +94,16 @@ Every image below is captured automatically by `npx playwright test screenshots`
 ### Searching markets
 
 ![Market movers filtered to Tesla by the search field](e2e/screenshots/market-search-desktop.png)
+
+### Trading crypto
+
+Search for `crypto` to list the supported coins. Crypto orders accept fractional quantities with up to eight decimal places.
+
+| Crypto markets | Crypto order ticket |
+| --- | --- |
+| ![Market movers filtered to Bitcoin, Ethereum, Solana, XRP, Cardano, and Dogecoin](e2e/screenshots/crypto-markets-desktop.png) | ![Order dialog buying 0.05 BTC with the estimated total](e2e/screenshots/crypto-order-desktop.png) |
+
+![Crypto order dialog on mobile](e2e/screenshots/crypto-order-mobile.png)
 
 ### Loading the news feed
 
@@ -217,6 +228,8 @@ MARKET_DATA_API_KEY='...' MARKET_DATA_PROVIDER='finnhub' npm run dev
 ```
 
 `MARKET_DATA_PROVIDER` accepts `finnhub` (default) or `twelvedata`, and `MARKET_DATA_API_URL` can override the base URL. Keep `MARKET_DATA_API_KEY` server-side; the browser only ever calls `GET /api/quotes` on the same origin. Without a key that route returns `503` and the dashboard keeps the cached, illustrative prices, so the app still works offline. Live prices only change the displayed valuations — orders remain simulated.
+
+Crypto symbols are translated to each provider's pair format, so `BTC` is never confused with a stock or fund that shares its ticker. Twelve Data receives the US dollar pair (`BTC/USD`); Finnhub receives the Binance Tether pair (`BINANCE:BTCUSDT`), which tracks the US dollar closely but not exactly.
 
 ### Exchange rates
 

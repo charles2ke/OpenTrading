@@ -201,10 +201,14 @@ function requestedSymbols(requestUrl) {
   return requested.length > 0 ? requested.slice(0, MAX_QUOTE_SYMBOLS) : null;
 }
 
+function assetClassOf(symbol) {
+  return getInstrument(symbol)?.assetClass;
+}
+
 async function liveQuotes(symbols) {
   if (!marketDataService.isConfigured()) return [];
   try {
-    return await marketDataService.quotes(symbols);
+    return await marketDataService.quotes(symbols, assetClassOf);
   } catch {
     return [];
   }
@@ -236,7 +240,7 @@ async function handleQuotesApi(request, response, requestUrl) {
   const symbols = requestedSymbols(requestUrl) ?? securitiesCache.list().map((security) => security.symbol);
   const unknown = symbols.filter((symbol) => !getInstrument(symbol));
   if (unknown.length > 0) return sendJson(response, 404, { error: `Unknown symbol(s): ${unknown.join(", ")}` });
-  return marketDataService.quotes(symbols)
+  return marketDataService.quotes(symbols, assetClassOf)
     .then((quotes) => {
       if (quotes.length === 0) return sendJson(response, 502, { error: "Unable to fetch market data right now." });
       return sendJson(response, 200, { quotes });

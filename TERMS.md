@@ -1,19 +1,19 @@
 # Terms of Service
 
-_Last updated: 2026-08-26_
+_Last updated: 2026-11-29_
 
 By using OpenTrading (the "Service"), you agree to these Terms of Service ("Terms"). If you do not agree, do not use the Service.
 
 ## 1. Simulation only
-OpenTrading is a **paper-trading simulator**. It does not execute real trades, does not hold or transfer real securities, and does not provide investment, financial, tax, or legal advice. All market data shown is illustrative and may not reflect real market prices. Nothing in the Service constitutes an offer, solicitation, or recommendation to buy or sell any security.
+OpenTrading is a **paper-trading simulator**. It does not execute real trades, does not hold or transfer real securities or cryptocurrencies, and does not provide investment, financial, tax, or legal advice. All market data shown is illustrative and may not reflect real market prices. Nothing in the Service constitutes an offer, solicitation, or recommendation to buy or sell any security or cryptocurrency.
 
 ## 2. No real money trading
-Cash balances and stock positions shown in OpenTrading are simulated. No real money is deposited, withdrawn, invested, or transferred through the trading features of the Service.
+Cash balances, stock positions, and cryptocurrency positions shown in OpenTrading are simulated. No real money is deposited, withdrawn, invested, or transferred through the trading features of the Service.
 
 ## 3. Bank connections and transfers
 - The Banking feature lets you connect a bank account through an Open Banking (PSD2/FDX-style) provider, at your own bank's discretion and consent.
 - Any deposit or withdrawal instructions you create are prepared as ISO 20022 payment instructions and are subject to your bank's and the connected payment provider's own terms, fees, and processing times.
-- OpenTrading does not custody funds and is not a bank, payment institution, or broker-dealer.
+- OpenTrading does not custody funds or crypto assets and is not a bank, payment institution, broker-dealer, or cryptocurrency exchange.
 - You are responsible for verifying transfer details (IBAN, BIC, amount, currency) before confirming a transfer.
 
 ## 4. Accounts
