@@ -121,10 +121,15 @@ export function validateOrder(portfolio, order) {
   if (!isQuantity(quantity, rules.decimals) || quantity < rules.minQuantity || quantity > rules.maxQuantity) return rules.quantityError;
   if (order.side !== "buy" && order.side !== "sell") return "Choose buy or sell.";
   const currentQuantity = portfolio.positions[order.symbol]?.quantity ?? 0;
-  if (order.side === "buy" && instrument.price * quantity > portfolio.cash) return "This order exceeds your available cash.";
   if (order.side === "sell" && quantity > currentQuantity) {
     return `You cannot sell more ${instrument.assetClass === "stock" ? "shares" : instrument.symbol} than you own.`;
   }
+  const direction = order.side === "buy" ? 1 : -1;
+  const nextQuantity = roundQuantity(currentQuantity + direction * quantity, rules.decimals);
+  if (roundQuantity(nextQuantity - currentQuantity, rules.decimals) !== direction * quantity) {
+    return "This order cannot preserve the position's quantity precision.";
+  }
+  if (order.side === "buy" && instrument.price * quantity > portfolio.cash) return "This order exceeds your available cash.";
   return "";
 }
 

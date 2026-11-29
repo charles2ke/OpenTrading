@@ -62,6 +62,18 @@ test("trades fractional crypto and closes positions without floating-point dust"
   assert.deepEqual(closed.portfolio, { cash: STARTING_CASH, positions: {} });
 });
 
+test("rejects crypto trades when the position cannot preserve the requested precision", () => {
+  const portfolio = {
+    cash: STARTING_CASH,
+    positions: { DOGE: { quantity: 134_217_728, averagePrice: 0.3842 } }
+  };
+  const order = { symbol: "DOGE", side: "buy", quantity: 0.00000001 };
+  const error = "This order cannot preserve the position's quantity precision.";
+
+  assert.equal(validateOrder(portfolio, order), error);
+  assert.deepEqual(executeOrder(portfolio, order), { portfolio, error });
+});
+
 test("buys, adds to, partially sells, and closes a position", () => {
   const first = executeOrder(createPortfolio(), { symbol: "AAPL", side: "buy", quantity: 2 });
   assert.equal(first.error, "");
