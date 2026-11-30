@@ -65,6 +65,24 @@ test("fetches and normalizes a Twelve Data quote from a proxy base URL", async (
   assert.equal(calls[0].url, "https://proxy.example.com/v1/quote?symbol=HSBA&apikey=key-123");
 });
 
+test("requests crypto as provider-specific USD pairs while returning the plain symbol", async () => {
+  const finnhub = stubRequest(() => jsonResponse({ c: 97_000, pc: 95_000, t: 1767603600 }));
+  const assetClassOf = (symbol) => symbol === "BTC" ? "crypto" : "stock";
+  const quotes = await createMarketDataService(environment, finnhub.request).quotes(["BTC", "AAPL"], assetClassOf);
+  assert.deepEqual(quotes.map((quote) => quote.symbol), ["BTC", "AAPL"]);
+  assert.deepEqual(finnhub.calls.map((call) => call.url), [
+    "https://finnhub.io/api/v1/quote?symbol=BINANCE%3ABTCUSDT&token=key-123",
+    "https://finnhub.io/api/v1/quote?symbol=AAPL&token=key-123"
+  ]);
+
+  const twelveData = stubRequest(() => jsonResponse({ close: "3612.85", previous_close: "3540.10", timestamp: 1767603600 }));
+  const service = createMarketDataService({ ...environment, MARKET_DATA_PROVIDER: "twelvedata" }, twelveData.request);
+  const quote = await service.fetchQuote("ETH", "crypto");
+  assert.equal(quote.symbol, "ETH");
+  assert.equal(quote.price, 3612.85);
+  assert.equal(twelveData.calls[0].url, "https://api.twelvedata.com/quote?symbol=ETH%2FUSD&apikey=key-123");
+});
+
 test("caches quotes until the cache expires", async () => {
   const { request, calls } = stubRequest(() => jsonResponse({ c: 100, pc: 99, t: 1767603600 }));
   let clock = 0;

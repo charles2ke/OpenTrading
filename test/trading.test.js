@@ -24,7 +24,7 @@ test("creates an empty funded portfolio", () => {
 
 test("validates every order constraint", () => {
   const empty = createPortfolio();
-  assert.equal(validateOrder(empty, { symbol: "UNKNOWN", side: "buy", quantity: 1 }), "Select a supported stock.");
+  assert.equal(validateOrder(empty, { symbol: "UNKNOWN", side: "buy", quantity: 1 }), "Select a supported asset.");
   assert.equal(validateOrder(empty, { symbol: "AAPL", side: "buy", quantity: 0 }), "Shares must be a whole number between 1 and 10,000.");
   assert.equal(validateOrder(empty, { symbol: "AAPL", side: "buy", quantity: 10_001 }), "Shares must be a whole number between 1 and 10,000.");
   assert.equal(validateOrder(empty, { symbol: "AAPL", side: "buy", quantity: 1.5 }), "Shares must be a whole number between 1 and 10,000.");
@@ -32,6 +32,46 @@ test("validates every order constraint", () => {
   assert.equal(validateOrder(empty, { symbol: "AAPL", side: "buy", quantity: 10_000 }), "This order exceeds your available cash.");
   assert.equal(validateOrder(empty, { symbol: "AAPL", side: "sell", quantity: 1 }), "You cannot sell more shares than you own.");
   assert.equal(validateOrder(empty, { symbol: "AAPL", side: "buy", quantity: "2" }), "");
+});
+
+test("validates fractional crypto quantities up to eight decimal places", () => {
+  const empty = createPortfolio();
+  const quantityError = "Quantity must be between 0.00000001 and 1,000,000 with up to 8 decimal places.";
+  assert.equal(validateOrder(empty, { symbol: "BTC", side: "buy", quantity: 0.00000001 }), "");
+  assert.equal(validateOrder(empty, { symbol: "BTC", side: "buy", quantity: "0.05" }), "");
+  assert.equal(validateOrder(empty, { symbol: "BTC", side: "buy", quantity: 0.000000001 }), quantityError);
+  assert.equal(validateOrder(empty, { symbol: "BTC", side: "buy", quantity: 0.123456789 }), quantityError);
+  assert.equal(validateOrder(empty, { symbol: "BTC", side: "buy", quantity: 0 }), quantityError);
+  assert.equal(validateOrder(empty, { symbol: "BTC", side: "buy", quantity: "abc" }), quantityError);
+  assert.equal(validateOrder(empty, { symbol: "DOGE", side: "buy", quantity: 1_000_001 }), quantityError);
+  assert.equal(validateOrder(empty, { symbol: "DOGE", side: "buy", quantity: 1_000_000 }), "This order exceeds your available cash.");
+  assert.equal(validateOrder(empty, { symbol: "BTC", side: "buy", quantity: 2 }), "This order exceeds your available cash.");
+  assert.equal(validateOrder(empty, { symbol: "BTC", side: "sell", quantity: 0.01 }), "You cannot sell more BTC than you own.");
+});
+
+test("trades fractional crypto and closes positions without floating-point dust", () => {
+  const first = executeOrder(createPortfolio(), { symbol: "ETH", side: "buy", quantity: 0.1 });
+  const second = executeOrder(first.portfolio, { symbol: "ETH", side: "buy", quantity: 0.2 });
+  assert.equal(second.error, "");
+  assert.equal(second.portfolio.positions.ETH.quantity, 0.3);
+
+  const partial = executeOrder(second.portfolio, { symbol: "ETH", side: "sell", quantity: 0.1 });
+  assert.equal(partial.portfolio.positions.ETH.quantity, 0.2);
+
+  const closed = executeOrder(partial.portfolio, { symbol: "ETH", side: "sell", quantity: 0.2 });
+  assert.deepEqual(closed.portfolio, { cash: STARTING_CASH, positions: {} });
+});
+
+test("rejects crypto trades when the position cannot preserve the requested precision", () => {
+  const portfolio = {
+    cash: STARTING_CASH,
+    positions: { DOGE: { quantity: 134_217_728, averagePrice: 0.3842 } }
+  };
+  const order = { symbol: "DOGE", side: "buy", quantity: 0.00000001 };
+  const error = "This order cannot preserve the position's quantity precision.";
+
+  assert.equal(validateOrder(portfolio, order), error);
+  assert.deepEqual(executeOrder(portfolio, order), { portfolio, error });
 });
 
 test("buys, adds to, partially sells, and closes a position", () => {
@@ -93,16 +133,22 @@ test("recognizes only structurally valid portfolios", () => {
   assert.equal(isPortfolio({ cash: 1, positions: { BAD: { quantity: 1, averagePrice: 1 } } }), false);
   assert.equal(isPortfolio({ cash: 1, positions: { AAPL: null } }), false);
   assert.equal(isPortfolio({ cash: 1, positions: { AAPL: { quantity: 1.2, averagePrice: 1 } } }), false);
+  assert.equal(isPortfolio({ cash: 1, positions: { AAPL: { quantity: "1", averagePrice: 1 } } }), false);
+  assert.equal(isPortfolio({ cash: 1, positions: { AAPL: { quantity: 2 ** 53, averagePrice: 1 } } }), false);
+  assert.equal(isPortfolio({ cash: 1, positions: { BTC: { quantity: 0.00000001, averagePrice: 97_000 } } }), true);
+  assert.equal(isPortfolio({ cash: 1, positions: { BTC: { quantity: 0.000000001, averagePrice: 97_000 } } }), false);
   assert.equal(isPortfolio({ cash: 1, positions: { AAPL: { quantity: 0, averagePrice: 1 } } }), false);
   assert.equal(isPortfolio({ cash: 1, positions: { AAPL: { quantity: 1, averagePrice: "1" } } }), false);
   assert.equal(isPortfolio({ cash: 1, positions: { AAPL: { quantity: 1, averagePrice: 0 } } }), false);
 });
 
 test("searches instruments across names, exchanges, and identifiers", () => {
-  assert.deepEqual(searchInstruments("").length, 6);
-  assert.deepEqual(searchInstruments("   ").length, 6);
-  assert.deepEqual(searchInstruments(undefined).length, 6);
+  assert.deepEqual(searchInstruments("").length, 12);
+  assert.deepEqual(searchInstruments("   ").length, 12);
+  assert.deepEqual(searchInstruments(undefined).length, 12);
   assert.deepEqual(searchInstruments("hsbc").map((instrument) => instrument.symbol), ["HSBA"]);
+  assert.deepEqual(searchInstruments("crypto").map((instrument) => instrument.symbol), ["BTC", "ETH", "SOL", "XRP", "ADA", "DOGE"]);
+  assert.deepEqual(searchInstruments("bitcoin").map((instrument) => instrument.symbol), ["BTC"]);
   assert.deepEqual(searchInstruments("XETRA").map((instrument) => instrument.symbol), ["SAP"]);
   assert.deepEqual(searchInstruments("US88160R1014").map((instrument) => instrument.symbol), ["TSLA"]);
   assert.deepEqual(searchInstruments("594918104").map((instrument) => instrument.symbol), ["MSFT"]);
@@ -117,7 +163,7 @@ test("ignores punctuation and matches comma separated queries", () => {
   assert.deepEqual(searchInstruments("US-8816-0R1014").map((instrument) => instrument.symbol), ["TSLA"]);
   assert.deepEqual(searchInstruments("tsla, msft").map((instrument) => instrument.symbol), ["MSFT", "TSLA"]);
   assert.deepEqual(searchInstruments("apple nasdaq, hsbc").map((instrument) => instrument.symbol), ["AAPL", "HSBA"]);
-  assert.deepEqual(searchInstruments(",,").length, 6);
+  assert.deepEqual(searchInstruments(",,").length, 12);
   assert.deepEqual(searchIndices("nikkei, dax").map((index) => index.code), ["NKY", "DAX"]);
 });
 

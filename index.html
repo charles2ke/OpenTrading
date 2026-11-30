@@ -41,7 +41,7 @@
           <button class="menu-button" type="button" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false">☰</button>
           <div class="search-wrap">
             <label class="sr-only" for="search">Search markets</label>
-            <span>⌕</span><input id="search" type="search" placeholder="Search stocks, exchanges, indices, or ISIN" autocomplete="off">
+            <span>⌕</span><input id="search" type="search" placeholder="Search stocks, crypto, indices, or ISIN" autocomplete="off">
           </div>
           <div class="market-status"><span></span> Markets simulated live</div>
           <button id="install" class="secondary-button" type="button" hidden>Install app</button>
@@ -77,10 +77,10 @@
 
           <div class="dashboard-grid">
             <section class="panel" id="portfolio">
-              <div class="section-head"><div><p class="eyebrow">YOUR HOLDINGS</p><h2>Portfolio</h2></div><button class="text-button" data-open-trade type="button">Trade stock →</button></div>
+              <div class="section-head"><div><p class="eyebrow">YOUR HOLDINGS</p><h2>Portfolio</h2></div><button class="text-button" data-open-trade type="button">Trade →</button></div>
               <div class="table-wrap">
                 <table>
-                  <thead><tr><th>Company</th><th>Exchange</th><th>Shares</th><th>Value</th><th>Return</th></tr></thead>
+                  <thead><tr><th>Asset</th><th>Exchange</th><th>Quantity</th><th>Value</th><th>Return</th></tr></thead>
                   <tbody id="positions"></tbody>
                 </table>
                 <p id="empty-portfolio" class="empty-state">No positions yet. Place your first paper trade.</p>
@@ -96,7 +96,7 @@
           <section class="panel news-panel" id="news">
             <div class="section-head"><div><p class="eyebrow">PORTFOLIO NEWS</p><h2>News feed</h2></div><span class="updated" id="news-status">Updated just now</span></div>
             <div id="news-feed" class="news-feed"></div>
-            <p id="empty-news" class="empty-state" hidden>No news yet. Buy a stock to follow its headlines and posts.</p>
+            <p id="empty-news" class="empty-state" hidden>No news yet. Buy a stock or crypto to follow its headlines and posts.</p>
           </section>
         </div>
       </main>
@@ -105,15 +105,15 @@
     <dialog id="trade-dialog" aria-labelledby="trade-title">
       <form id="trade-form" method="dialog">
         <div class="dialog-head"><div><p class="eyebrow">PAPER ORDER</p><h2 id="trade-title">Place an order</h2></div><button class="close-button" value="cancel" type="submit" aria-label="Close">×</button></div>
-        <label>Stock<select id="symbol" name="symbol"></select></label>
+        <label>Asset<select id="symbol" name="symbol"></select></label>
         <div class="form-row">
           <label>Side<select id="side" name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
-          <label>Shares<input id="quantity" name="quantity" type="number" min="1" max="10000" step="1" value="1" required></label>
+          <label><span id="quantity-label">Shares</span><input id="quantity" name="quantity" type="number" min="1" max="10000" step="1" value="1" required></label>
         </div>
         <div class="order-preview"><span>Estimated total</span><strong id="order-total">$0.00</strong></div>
         <p id="trade-error" class="form-error" role="alert"></p>
         <button class="primary-button full" value="default" type="submit">Review &amp; place order</button>
-        <small class="disclaimer">Simulation only. Orders are never sent to a broker. Quotes are live when market data is configured, otherwise illustrative.</small>
+        <small class="disclaimer">Simulation only. Orders are never sent to a broker or exchange. Quotes are live when market data is configured, otherwise illustrative.</small>
       </form>
     </dialog>
     <div id="toast" role="status" aria-live="polite"></div>

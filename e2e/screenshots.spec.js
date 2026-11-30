@@ -1,4 +1,4 @@
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { stubBanking, stubBrokerage } from "./banking-fixtures.js";
 
 const directory = new URL("./screenshots/", import.meta.url).pathname;
@@ -22,7 +22,7 @@ test.describe("documentation screenshots", () => {
     }
 
     await page.getByRole("button", { name: "Place order" }).click();
-    await page.getByLabel("Stock").selectOption("AAPL");
+    await page.getByLabel("Asset").selectOption("AAPL");
     await page.getByLabel("Shares").fill("12");
     await page.screenshot({ path: shot(`place-order-${suffix}`) });
 
@@ -39,6 +39,18 @@ test.describe("documentation screenshots", () => {
     await page.getByLabel("Search markets").fill("Tesla");
     await page.screenshot({ path: shot(`market-search-${suffix}`), fullPage: true });
 
+    await page.getByLabel("Search markets").fill("crypto");
+    // Full-page captures render sticky elements at the scroll offset, so start from the top once the toast has faded.
+    await expect(page.locator("#toast")).not.toHaveClass(/visible/);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: shot(`crypto-markets-${suffix}`), fullPage: true });
+    await page.getByRole("button", { name: /BTC/ }).click();
+    await page.getByLabel("Side").selectOption("buy");
+    await page.getByLabel("Quantity").fill("0.05");
+    await page.screenshot({ path: shot(`crypto-order-${suffix}`) });
+    await page.getByRole("button", { name: "Close" }).click();
+
     await page.getByLabel("Search markets").fill("");
     await page.route("**/api/news?*", async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 5000));
@@ -46,7 +58,7 @@ test.describe("documentation screenshots", () => {
     });
     await page.getByRole("button", { name: "Place order" }).click();
     await page.getByLabel("Side").selectOption("buy");
-    await page.getByLabel("Stock").selectOption("AAPL");
+    await page.getByLabel("Asset").selectOption("AAPL");
     await page.getByLabel("Shares").fill("1");
     await page.getByRole("button", { name: "Review & place order" }).click();
     await page.locator(".news-skeleton").first().waitFor();
