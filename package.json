@@ -35,5 +35,8 @@
     "openid-client": "^6.8.7",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
+  },
+  "overrides": {
+    "tar": "^8.1.0"
   }
 }
